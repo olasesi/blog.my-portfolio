@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -11,6 +11,8 @@ $pdo = db();
 $search = trim($_GET['q'] ?? '');
 $page   = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 15;
+$perPageInt = (int)$perPage;
+$offsetInt = (int)(($page - 1) * $perPage);
 
 if ($search) {
     $sql  = "SELECT COUNT(*) FROM posts WHERE title LIKE ? OR excerpt LIKE ?";
@@ -25,9 +27,9 @@ if ($search) {
         LEFT JOIN categories c ON c.id = p.category_id
         WHERE p.title LIKE ? OR p.excerpt LIKE ?
         ORDER BY p.created_at DESC
-        LIMIT ? OFFSET ?
+        LIMIT $perPageInt OFFSET $offsetInt
     ");
-    $posts->execute([$like, $like, $perPage, ($page - 1) * $perPage]);
+    $posts->execute([$like, $like]);
     $posts = $posts->fetchAll();
 } else {
     $total = $pdo->query('SELECT COUNT(*) FROM posts')->fetchColumn();
@@ -37,9 +39,9 @@ if ($search) {
         FROM posts p
         LEFT JOIN categories c ON c.id = p.category_id
         ORDER BY p.created_at DESC
-        LIMIT ? OFFSET ?
+        LIMIT $perPageInt OFFSET $offsetInt
     ");
-    $posts->execute([$perPage, ($page - 1) * $perPage]);
+    $posts->execute();
     $posts = $posts->fetchAll();
 }
 
@@ -116,10 +118,10 @@ layout_head('Posts');
               <td class="post-title-cell">
                 <a href="<?= ADMIN_URL ?>/posts/edit.php?id=<?= $p['id'] ?>"><?= e($p['title']) ?></a>
               </td>
-              <td><?= e($p['cat_name'] ?? '—') ?></td>
+              <td><?= e($p['cat_name'] ?? 'â€”') ?></td>
               <td>
                 <span class="badge badge-<?= $p['status'] ?>">
-                  <?= $p['status'] === 'published' ? '● Published' : '○ Draft' ?>
+                  <?= $p['status'] === 'published' ? 'â— Published' : 'â—‹ Draft' ?>
                 </span>
               </td>
               <td><?= (int)$p['views'] ?></td>
@@ -131,7 +133,7 @@ layout_head('Posts');
                     <a class="act-btn" href="<?= SITE_URL ?>/post/<?= e($p['slug']) ?>" target="_blank">View</a>
                   <?php endif; ?>
                   <form class="confirm-form" method="POST" action="<?= ADMIN_URL ?>/posts/delete.php"
-                        onsubmit="return confirm('Delete post «<?= e(addslashes($p['title'])) ?>»?')">
+                        onsubmit="return confirm('Delete post Â«<?= e(addslashes($p['title'])) ?>Â»?')">
                     <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                     <input type="hidden" name="id" value="<?= $p['id'] ?>">
                     <button type="submit" class="act-btn act-btn-danger" style="border:none;cursor:pointer;">Delete</button>
@@ -147,26 +149,26 @@ layout_head('Posts');
     <?php if ($pagination['pages'] > 1): ?>
       <div class="pagination">
         <?php if ($pagination['prev']): ?>
-          <a class="page-btn" href="?page=<?= $pagination['prev'] ?>&q=<?= e($search) ?>">← Prev</a>
+          <a class="page-btn" href="?page=<?= $pagination['prev'] ?>&q=<?= e($search) ?>">â† Prev</a>
         <?php endif; ?>
         <?php for ($i = 1; $i <= $pagination['pages']; $i++): ?>
           <a class="page-btn <?= $i === $page ? 'active' : '' ?>" href="?page=<?= $i ?>&q=<?= e($search) ?>"><?= $i ?></a>
         <?php endfor; ?>
         <?php if ($pagination['next']): ?>
-          <a class="page-btn" href="?page=<?= $pagination['next'] ?>&q=<?= e($search) ?>">Next →</a>
+          <a class="page-btn" href="?page=<?= $pagination['next'] ?>&q=<?= e($search) ?>">Next â†’</a>
         <?php endif; ?>
       </div>
     <?php endif; ?>
 
   <?php else: ?>
     <div class="empty">
-      <div class="empty-icon">📝</div>
+      <div class="empty-icon">ðŸ“</div>
       <div class="empty-title"><?= $search ? 'No posts match your search' : 'No posts yet' ?></div>
       <p style="margin-top:0.5rem;font-size:0.84rem;">
         <?php if ($search): ?>
           <a href="<?= ADMIN_URL ?>/posts/index.php" style="color:var(--teal);">Clear search</a>
         <?php else: ?>
-          <a href="<?= ADMIN_URL ?>/posts/create.php" style="color:var(--teal);">Create your first post →</a>
+          <a href="<?= ADMIN_URL ?>/posts/create.php" style="color:var(--teal);">Create your first post â†’</a>
         <?php endif; ?>
       </p>
     </div>
@@ -174,3 +176,5 @@ layout_head('Posts');
 </div>
 
 <?php layout_foot(); ?>
+
+

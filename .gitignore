@@ -1,2 +1,4 @@
-.qodo
-config.php
+﻿.qodo
+config.local.php
+_tmp_*.php
+_tmp_*.txt

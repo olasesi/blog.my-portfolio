@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../config.php';
+﻿<?php
+require_once __DIR__ . '/../config.load.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/helpers.php';
@@ -81,10 +81,10 @@ layout_head('Dashboard');
               <td style="color:var(--white);font-weight:600;max-width:280px;">
                 <?= e($p['title']) ?>
               </td>
-              <td><?= e($p['cat_name'] ?? 'â€”') ?></td>
+              <td><?= e($p['cat_name'] ?? 'Ã¢â‚¬â€') ?></td>
               <td>
                 <span class="badge badge-<?= $p['status'] ?>">
-                  <?= $p['status'] === 'published' ? 'â— Published' : 'â—‹ Draft' ?>
+                  <?= $p['status'] === 'published' ? 'Ã¢â€”Â Published' : 'Ã¢â€”â€¹ Draft' ?>
                 </span>
               </td>
               <td><?= fmt_date($p['created_at']) ?></td>
@@ -102,10 +102,10 @@ layout_head('Dashboard');
       </table>
     <?php else: ?>
       <div class="empty">
-        <div class="empty-icon">ðŸ“</div>
+        <div class="empty-icon">Ã°Å¸â€œÂ</div>
         <div class="empty-title">No posts yet</div>
         <p style="margin-top:0.5rem;font-size:0.84rem;">
-          <a href="<?= ADMIN_URL ?>/posts/create.php" style="color:var(--teal);">Create your first post â†’</a>
+          <a href="<?= ADMIN_URL ?>/posts/create.php" style="color:var(--teal);">Create your first post Ã¢â€ â€™</a>
         </p>
       </div>
     <?php endif; ?>
@@ -113,3 +113,4 @@ layout_head('Dashboard');
 </div>
 
 <?php layout_foot(); ?>
+

@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
 
 $search = trim($_GET['q'] ?? '');
 $page   = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 20;
+$perPage = 20; $perPageInt = (int)$perPage; $offset = (int)(($page - 1) * $perPage);
 
 if ($search) {
     $like = "%{$search}%";
@@ -39,9 +39,9 @@ if ($search) {
         WHERE t.name LIKE ?
         GROUP BY t.id
         ORDER BY t.name
-        LIMIT ? OFFSET ?
+        LIMIT $perPageInt OFFSET $offset
     ");
-    $tags->execute([$like, $perPage, ($page - 1) * $perPage]);
+    $tags->execute([$like]);
     $tags = $tags->fetchAll();
 } else {
     $total = $pdo->query('SELECT COUNT(*) FROM tags')->fetchColumn();
@@ -51,9 +51,9 @@ if ($search) {
         LEFT JOIN post_tags pt ON pt.tag_id = t.id
         GROUP BY t.id
         ORDER BY t.name
-        LIMIT ? OFFSET ?
+        LIMIT $perPageInt OFFSET $offset
     ");
-    $tags->execute([$perPage, ($page - 1) * $perPage]);
+    $tags->execute();
     $tags = $tags->fetchAll();
 }
 
@@ -110,7 +110,7 @@ layout_head('Tags');
                     <div class="actions">
                       <?php if ($tag['post_count'] == 0): ?>
                         <form class="confirm-form" method="POST" action="<?= ADMIN_URL ?>/tags/delete.php"
-                              onsubmit="return confirm('Delete tag «<?= e(addslashes($tag['name'])) ?>»?')">
+                              onsubmit="return confirm('Delete tag Â«<?= e(addslashes($tag['name'])) ?>Â»?')">
                           <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                           <input type="hidden" name="id" value="<?= $tag['id'] ?>">
                           <button type="submit" class="act-btn act-btn-danger" style="border:none;cursor:pointer;">Delete</button>
@@ -126,7 +126,7 @@ layout_head('Tags');
           </table>
         <?php else: ?>
           <div class="empty">
-            <div class="empty-icon">🏷️</div>
+            <div class="empty-icon">ðŸ·ï¸</div>
             <div class="empty-title"><?= $search ? 'No tags match your search' : 'No tags yet' ?></div>
           </div>
         <?php endif; ?>
@@ -135,13 +135,13 @@ layout_head('Tags');
       <?php if ($pagination['pages'] > 1): ?>
         <div class="pagination">
           <?php if ($pagination['prev']): ?>
-            <a class="page-btn" href="?page=<?= $pagination['prev'] ?>&q=<?= e($search) ?>">← Prev</a>
+            <a class="page-btn" href="?page=<?= $pagination['prev'] ?>&q=<?= e($search) ?>">â† Prev</a>
           <?php endif; ?>
           <?php for ($i = 1; $i <= $pagination['pages']; $i++): ?>
             <a class="page-btn <?= $i === $page ? 'active' : '' ?>" href="?page=<?= $i ?>&q=<?= e($search) ?>"><?= $i ?></a>
           <?php endfor; ?>
           <?php if ($pagination['next']): ?>
-            <a class="page-btn" href="?page=<?= $pagination['next'] ?>&q=<?= e($search) ?>">Next →</a>
+            <a class="page-btn" href="?page=<?= $pagination['next'] ?>&q=<?= e($search) ?>">Next â†’</a>
           <?php endif; ?>
         </div>
       <?php endif; ?>
@@ -159,7 +159,7 @@ layout_head('Tags');
           <input type="hidden" name="action" value="create">
           <div class="fg">
             <label class="fl">Tag Name *</label>
-            <input type="text" name="name" class="fc" placeholder="e.g. GraphQL, Testing…"
+            <input type="text" name="name" class="fc" placeholder="e.g. GraphQL, Testingâ€¦"
                    value="<?= e($_POST['name'] ?? '') ?>" required />
             <div class="form-hint">Slug will be auto-generated.</div>
           </div>
@@ -172,3 +172,7 @@ layout_head('Tags');
 </div>
 
 <?php layout_foot(); ?>
+
+
+
+

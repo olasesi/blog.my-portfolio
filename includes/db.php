@@ -1,5 +1,5 @@
-<?php
-// ── PDO Database Connection (singleton) ─────────────────────
+﻿<?php
+// --- PDO Database Connection (singleton) ---
 function db(): PDO {
     static $pdo = null;
     if ($pdo === null) {
@@ -12,13 +12,33 @@ function db(): PDO {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
         ];
-        try {
-            $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
-        } catch (PDOException $e) {
-            // Never expose DB credentials in errors
-            http_response_code(500);
-            die('<h2 style="font-family:sans-serif;color:#c00">Database connection failed.</h2><p style="font-family:sans-serif">Check your config.php settings.</p>');
-        }
+        $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
     }
     return $pdo;
+}
+
+/**
+ * Returns a PDO connection or null if the database is unreachable.
+ * Use this on public pages so the site can still render a friendly message.
+ */
+function db_safe(): ?PDO {
+    static $attempted = false;
+    static $pdo = null;
+    static $failed = false;
+    if ($failed) return null;
+    if ($pdo instanceof PDO) return $pdo;
+    if ($attempted) return null;
+    $attempted = true;
+    try {
+        $pdo = db();
+        return $pdo;
+    } catch (Throwable $e) {
+        $failed = true;
+        error_log('[blog] Database connection failed: ' . $e->getMessage());
+        return null;
+    }
+}
+
+function db_connection_error(): bool {
+    return db_safe() === null;
 }

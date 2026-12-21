@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -37,7 +37,7 @@ layout_head($page_title);
 <div class="topbar">
   <div class="topbar-title">New Newsletter Campaign</div>
   <div class="topbar-right">
-    <a href="index.php" class="tb-btn tb-btn-ghost">← Back</a>
+    <a href="index.php" class="tb-btn tb-btn-ghost">â† Back</a>
   </div>
 </div>
 
@@ -45,7 +45,7 @@ layout_head($page_title);
   <?php if ($errors): ?>
     <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:1rem;margin-bottom:1.5rem;">
       <?php foreach ($errors as $e): ?>
-        <div style="font-size:0.85rem;color:#FCA5A5;">• <?= e($e) ?></div>
+        <div style="font-size:0.85rem;color:#FCA5A5;">â€¢ <?= e($e) ?></div>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
@@ -62,7 +62,7 @@ layout_head($page_title);
         <div class="fg">
           <label class="fl">Message Body *</label>
           <textarea name="body" id="body" required><?= e($_POST['body'] ?? '') ?></textarea>
-          <div class="form-hint">Write your newsletter with the editor. Emails will be sent as HTML — keep it simple and test before sending.</div>
+          <div class="form-hint">Write your newsletter with the editor. Emails will be sent as HTML â€” keep it simple and test before sending.</div>
         </div>
         <div class="fg" style="max-width:280px;">
           <label class="fl">Emails per batch</label>

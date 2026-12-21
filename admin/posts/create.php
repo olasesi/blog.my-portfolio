@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -77,7 +77,7 @@ layout_head('New Post');
 <div class="topbar">
   <div class="topbar-title">New Post</div>
   <div class="topbar-right">
-    <a class="tb-btn tb-btn-ghost" href="<?= ADMIN_URL ?>/posts/index.php">← Back</a>
+    <a class="tb-btn tb-btn-ghost" href="<?= ADMIN_URL ?>/posts/index.php">â† Back</a>
   </div>
 </div>
 
@@ -97,7 +97,7 @@ layout_head('New Post');
           <div class="card-body">
             <div class="fg">
               <label class="fl">Post Title *</label>
-              <input type="text" name="title" id="title" class="fc" placeholder="Enter post title…"
+              <input type="text" name="title" id="title" class="fc" placeholder="Enter post titleâ€¦"
                      value="<?= e($input['title']) ?>" required />
             </div>
             <div class="fg">
@@ -110,7 +110,7 @@ layout_head('New Post');
             <div class="fg">
               <label class="fl">Excerpt</label>
               <textarea name="excerpt" class="fc" rows="3"
-                        placeholder="Short summary shown on listing pages…"><?= e($input['excerpt']) ?></textarea>
+                        placeholder="Short summary shown on listing pagesâ€¦"><?= e($input['excerpt']) ?></textarea>
             </div>
           </div>
         </div>
@@ -136,7 +136,7 @@ layout_head('New Post');
             <div class="fg">
               <label class="fl">Meta Description</label>
               <textarea name="meta_description" class="fc" rows="3"
-                        placeholder="Leave blank to use excerpt…"><?= e($input['meta_description']) ?></textarea>
+                        placeholder="Leave blank to use excerptâ€¦"><?= e($input['meta_description']) ?></textarea>
               <div class="form-hint">Recommended: 150-160 characters. Shown below the title in search results.</div>
             </div>
           </div>
@@ -170,7 +170,7 @@ layout_head('New Post');
           <div class="card-header"><div class="card-title">Category</div></div>
           <div class="card-body">
             <select name="category_id" class="fc">
-              <option value="">— None —</option>
+              <option value="">â€” None â€”</option>
               <?php foreach ($categories as $cat): ?>
                 <option value="<?= $cat['id'] ?>" <?= $input['category_id']==$cat['id'] ? 'selected':'' ?>>
                   <?= e($cat['name']) ?>
@@ -212,7 +212,7 @@ layout_head('New Post');
             <input type="file" name="featured_image" id="featured_image" class="fc"
                    accept="image/jpeg,image/png,image/webp,image/gif"
                    onchange="previewImage(this)" />
-            <div class="form-hint">JPEG, PNG, WebP, GIF — max 5 MB</div>
+            <div class="form-hint">JPEG, PNG, WebP, GIF â€” max 5 MB</div>
             <img id="img-preview" class="file-preview" src="" style="display:none;" />
           </div>
         </div>
@@ -276,3 +276,4 @@ function previewImage(input) {
 </script>
 
 <?php layout_foot(); ?>
+

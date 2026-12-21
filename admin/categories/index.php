@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -68,7 +68,7 @@ layout_head('Categories');
                     <a class="act-btn" href="<?= ADMIN_URL ?>/categories/edit.php?id=<?= $cat['id'] ?>">Rename</a>
                     <?php if ($cat['post_count'] == 0): ?>
                       <form class="confirm-form" method="POST" action="<?= ADMIN_URL ?>/categories/delete.php"
-                            onsubmit="return confirm('Delete category «<?= e(addslashes($cat['name'])) ?>»?')">
+                            onsubmit="return confirm('Delete category Â«<?= e(addslashes($cat['name'])) ?>Â»?')">
                         <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                         <input type="hidden" name="id" value="<?= $cat['id'] ?>">
                         <button type="submit" class="act-btn act-btn-danger" style="border:none;cursor:pointer;">Delete</button>
@@ -84,7 +84,7 @@ layout_head('Categories');
         </table>
       <?php else: ?>
         <div class="empty">
-          <div class="empty-icon">🏷️</div>
+          <div class="empty-icon">ðŸ·ï¸</div>
           <div class="empty-title">No categories yet</div>
         </div>
       <?php endif; ?>
@@ -102,7 +102,7 @@ layout_head('Categories');
           <input type="hidden" name="action" value="create">
           <div class="fg">
             <label class="fl">Category Name *</label>
-            <input type="text" name="name" class="fc" placeholder="e.g. React, Laravel, DevOps…"
+            <input type="text" name="name" class="fc" placeholder="e.g. React, Laravel, DevOpsâ€¦"
                    value="<?= e($_POST['name'] ?? '') ?>" required />
             <div class="form-hint">Slug will be auto-generated.</div>
           </div>
@@ -115,3 +115,4 @@ layout_head('Categories');
 </div>
 
 <?php layout_foot(); ?>
+

@@ -1,6 +1,6 @@
-<?php
-// Footer — content driven by admin Settings (shared with the main site)
-require_once __DIR__ . '/../config.php';
+﻿<?php
+// Footer â€” content driven by admin Settings (shared with the main site)
+require_once __DIR__ . '/../config.load.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/settings.php';
@@ -10,7 +10,7 @@ $siteBlurb  = get_setting('site_footer_blurb', 'Full-stack software developer ba
 $contactMail = get_setting('contact_email', 'hello@ahmed-olusesi.com');
 $phone1     = get_setting('contact_phone1', '+234 906 193 7121');
 $phone2     = get_setting('contact_phone2', '+234 807 457 4512');
-$address    = get_setting('contact_address', 'Ikeja, Lagos — Nigeria');
+$address    = get_setting('contact_address', 'Ikeja, Lagos â€” Nigeria');
 $socials    = social_links();
 ?>
 <footer>
@@ -99,3 +99,5 @@ $socials    = social_links();
 </footer>
 </body>
 </html>
+
+

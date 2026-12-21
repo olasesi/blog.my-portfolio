@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -14,3 +14,4 @@ $pdo = db();
 $pdo->prepare('DELETE FROM tags WHERE id = ?')->execute([$id]);
 flash('success', 'Tag deleted.');
 redirect(ADMIN_URL . '/tags/index.php');
+

@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -29,7 +29,7 @@ layout_head($page_title);
 <div class="content">
   <?php if (empty($campaigns)): ?>
     <div class="empty">
-      <div class="empty-icon">📣</div>
+      <div class="empty-icon">ðŸ“£</div>
       <div class="empty-title">No campaigns yet</div>
       <p>Create a newsletter to send to your subscribers.</p>
       <a href="create.php" class="tb-btn tb-btn-primary" style="display:inline-flex;margin-top:1.25rem;">+ New Campaign</a>
@@ -84,7 +84,7 @@ layout_head($page_title);
                         Send next batch (<?= (int)$c['batch_size'] ?>)
                       </a>
                     <?php else: ?>
-                      <span style="font-size:0.75rem;color:var(--slate);">—</span>
+                      <span style="font-size:0.75rem;color:var(--slate);">â€”</span>
                     <?php endif; ?>
                     <form method="POST" action="delete.php" class="confirm-form" onsubmit="return confirm('Delete this campaign and its queue?')">
                       <input type="hidden" name="id" value="<?= $c['id'] ?>">

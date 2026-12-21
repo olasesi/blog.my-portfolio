@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -42,7 +42,7 @@ layout_head('Edit Category');
 <div class="topbar">
   <div class="topbar-title">Edit Category</div>
   <div class="topbar-right">
-    <a class="tb-btn tb-btn-ghost" href="<?= ADMIN_URL ?>/categories/index.php">← Back</a>
+    <a class="tb-btn tb-btn-ghost" href="<?= ADMIN_URL ?>/categories/index.php">â† Back</a>
   </div>
 </div>
 
@@ -59,7 +59,7 @@ layout_head('Edit Category');
         <div class="fg">
           <label class="fl">Category Name *</label>
           <input type="text" name="name" class="fc" value="<?= e($input['name']) ?>" required autofocus />
-          <div class="form-hint">Current slug: <code><?= e($category['slug']) ?></code> — will be regenerated.</div>
+          <div class="form-hint">Current slug: <code><?= e($category['slug']) ?></code> â€” will be regenerated.</div>
         </div>
         <div style="display:flex;gap:0.75rem;">
           <button type="submit" class="btn-submit">Save Changes</button>
@@ -71,3 +71,4 @@ layout_head('Edit Category');
 </div>
 
 <?php layout_foot(); ?>
+

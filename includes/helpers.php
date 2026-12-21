@@ -1,5 +1,5 @@
-<?php
-// ── Slug generator ───────────────────────────────────────────
+﻿<?php
+// --- Slug generator ---
 function make_slug(string $text): string {
     $text = strtolower(trim($text));
     $text = preg_replace('/[^a-z0-9\s-]/', '', $text);
@@ -7,7 +7,7 @@ function make_slug(string $text): string {
     return trim($text, '-');
 }
 
-// ── Unique slug (checks DB for conflicts) ────────────────────
+// --- Unique slug (checks DB for conflicts) ---
 function unique_slug(string $base, string $table, int $excludeId = 0): string {
     $slug  = make_slug($base);
     $orig  = $slug;
@@ -23,7 +23,7 @@ function unique_slug(string $base, string $table, int $excludeId = 0): string {
     return $slug;
 }
 
-// ── Handle featured image upload ─────────────────────────────
+// --- Handle featured image upload ---
 // Returns filename on success, null on no file, throws on error.
 function handle_upload(string $inputName): ?string {
     if (empty($_FILES[$inputName]['name'])) return null;
@@ -45,33 +45,38 @@ function handle_upload(string $inputName): ?string {
     $filename = uniqid('img_', true) . '.' . strtolower($ext);
     $dest     = UPLOAD_DIR . $filename;
 
+    if (!is_dir(UPLOAD_DIR) && !mkdir(UPLOAD_DIR, 0755, true)) {
+        throw new RuntimeException('Upload directory is missing and could not be created.');
+    }
+
     if (!move_uploaded_file($file['tmp_name'], $dest)) {
         throw new RuntimeException('Could not save uploaded file.');
     }
     return $filename;
 }
 
-// ── Delete an uploaded image file ────────────────────────────
+// --- Delete an uploaded image file ---
 function delete_upload(?string $filename): void {
     if ($filename && file_exists(UPLOAD_DIR . $filename)) {
         unlink(UPLOAD_DIR . $filename);
     }
 }
 
-// ── Safe HTML output ─────────────────────────────────────────
+// --- Safe HTML output ---
 function e(string $str): string {
     return htmlspecialchars($str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-// ── Truncate plain text ──────────────────────────────────────
+// --- Truncate plain text ---
 function truncate(string $text, int $words = 25): string {
     $plain = strip_tags($text);
-    $arr   = explode(' ', $plain);
+    $arr   = preg_split('/\s+/', trim($plain));
+    if (!$arr || (count($arr) === 1 && $arr[0] === '')) return '';
     if (count($arr) <= $words) return $plain;
-    return implode(' ', array_slice($arr, 0, $words)) . '…';
+    return implode(' ', array_slice($arr, 0, $words)) . '...';
 }
 
-// ── Flash messages (one-time session notices) ────────────────
+// --- Flash messages (one-time session notices) ---
 function flash(string $type, string $message): void {
     session_start_safe();
     $_SESSION['flash'] = ['type' => $type, 'message' => $message];
@@ -87,7 +92,7 @@ function get_flash(): ?array {
     return null;
 }
 
-// ── Render flash message HTML ────────────────────────────────
+// --- Render flash message HTML ---
 function render_flash(): void {
     $f = get_flash();
     if (!$f) return;
@@ -98,33 +103,33 @@ function render_flash(): void {
         . e($f['message']) . "</div>";
 }
 
-// ── Redirect ─────────────────────────────────────────────────
+// --- Redirect ---
 function redirect(string $url): void {
     header('Location: ' . $url);
     exit;
 }
 
-// ── Pagination helper ─────────────────────────────────────────
+// --- Pagination helper ---
 function paginate(int $total, int $perPage, int $current): array {
-    $pages = (int) ceil($total / $perPage);
+    $pages = (int) ceil($total / max(1, $perPage));
     return [
         'total'   => $total,
         'pages'   => $pages,
         'current' => $current,
-        'offset'  => ($current - 1) * $perPage,
+        'offset'  => max(0, ($current - 1) * $perPage),
         'prev'    => $current > 1 ? $current - 1 : null,
         'next'    => $current < $pages ? $current + 1 : null,
     ];
 }
 
-// ── Reading time estimate ─────────────────────────────────────
+// --- Reading time estimate ---
 function reading_time(string $html): string {
     $words = str_word_count(strip_tags($html));
     $mins  = max(1, (int) round($words / 200));
     return $mins . ' min read';
 }
 
-// ── Format date ──────────────────────────────────────────────
+// --- Format date ---
 function fmt_date(string $date, string $format = 'M j, Y'): string {
     return date($format, strtotime($date));
 }

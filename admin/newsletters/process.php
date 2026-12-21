@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -9,7 +9,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 // This worker can be triggered by the admin button OR a cron job.
-// Sends a bounded batch, then reports status — run repeatedly until done.
+// Sends a bounded batch, then reports status â€” run repeatedly until done.
 // When called via cron you must protect this endpoint. We allow it only
 // if triggered with a valid admin session OR a configured cron secret.
 session_start_safe();

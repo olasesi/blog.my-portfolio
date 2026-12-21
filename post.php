@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/config.php';
+﻿<?php
+require_once __DIR__ . '/config.load.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/helpers.php';
 
@@ -9,7 +9,15 @@ if (!$slug) {
     exit;
 }
 
-$pdo = db();
+$pdo = db_safe();
+if (!$pdo) {
+    http_response_code(503);
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Temporarily unavailable</title>';
+    echo '<link rel="stylesheet" href="' . e(SITE_URL) . '/assets/styles/style.css"></head><body style="background:#07111F;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;">';
+    echo '<div style="max-width:560px;text-align:center;"><h1 style="margin-bottom:1rem;">Temporarily unavailable</h1><p style="color:#AAC0D6;line-height:1.7;">The blog post could not be loaded because the database is unavailable. Please try again shortly.</p>';
+    echo '<p style="margin-top:1.5rem;"><a href="' . e(SITE_URL) . '/" style="color:#00C9AE;">&larr; Back to blog</a></p></div></body></html>';
+    exit;
+}
 
 $st = $pdo->prepare("
     SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, a.name AS author_name
@@ -23,14 +31,23 @@ $st->execute([$slug]);
 $post = $st->fetch();
 
 if (!$post) {
-    header('Location: ' . SITE_URL . '/');
+    http_response_code(404);
+    $notFound = __DIR__ . '/errors/404.php';
+    if (is_file($notFound)) {
+        require $notFound;
+    } else {
+        header('Location: ' . SITE_URL . '/');
+    }
     exit;
 }
 
-// Increment view count
-$pdo->prepare('UPDATE posts SET views = views + 1 WHERE id = ?')->execute([$post['id']]);
+// Increment view count (best-effort)
+try {
+    $pdo->prepare('UPDATE posts SET views = views + 1 WHERE id = ?')->execute([$post['id']]);
+} catch (Throwable $e) {
+    error_log('[blog] view increment failed: ' . $e->getMessage());
+}
 
-// Get tags
 $tagSt = $pdo->prepare("
     SELECT t.name, t.slug
     FROM tags t
@@ -41,7 +58,6 @@ $tagSt = $pdo->prepare("
 $tagSt->execute([$post['id']]);
 $tags = $tagSt->fetchAll();
 
-// Get related posts (same category, excluding current)
 $relatedSt = $pdo->prepare("
     SELECT p.id, p.title, p.slug, p.excerpt, p.featured_image, p.created_at, c.name AS cat_name
     FROM posts p
@@ -89,25 +105,25 @@ $ldJson = array_filter([
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><?= htmlspecialchars($pageTitle) ?> — Ahmed Olusesi</title>
-  <meta name="description" content="<?= htmlspecialchars($pageDesc) ?>" />
-  <link rel="canonical" href="<?= $pageUrl ?>" />
+  <title><?= e($pageTitle) ?> - Ahmed Olusesi</title>
+  <meta name="description" content="<?= e($pageDesc) ?>" />
+  <link rel="canonical" href="<?= e($pageUrl) ?>" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="<?= htmlspecialchars($pageTitle) ?>" />
-  <meta property="og:description" content="<?= htmlspecialchars($pageDesc) ?>" />
-  <meta property="og:url" content="<?= $pageUrl ?>" />
+  <meta property="og:title" content="<?= e($pageTitle) ?>" />
+  <meta property="og:description" content="<?= e($pageDesc) ?>" />
+  <meta property="og:url" content="<?= e($pageUrl) ?>" />
   <?php if ($ogImage): ?>
-    <meta property="og:image" content="<?= $ogImage ?>" />
+    <meta property="og:image" content="<?= e($ogImage) ?>" />
   <?php endif; ?>
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="<?= htmlspecialchars($pageTitle) ?>" />
-  <meta name="twitter:description" content="<?= htmlspecialchars($pageDesc) ?>" />
+  <meta name="twitter:title" content="<?= e($pageTitle) ?>" />
+  <meta name="twitter:description" content="<?= e($pageDesc) ?>" />
   <?php if ($ogImage): ?>
-    <meta name="twitter:image" content="<?= $ogImage ?>" />
+    <meta name="twitter:image" content="<?= e($ogImage) ?>" />
   <?php endif; ?>
 
   <!-- Structured data -->
@@ -116,8 +132,8 @@ $ldJson = array_filter([
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300&family=Playfair+Display:wght@700;800&display=swap" />
-  <link rel="stylesheet" href="<?= SITE_URL ?>/assets/styles/style.css" />
-  <link rel="stylesheet" href="<?= SITE_URL ?>/assets/styles/blog.css" />
+  <link rel="stylesheet" href="<?= e(SITE_URL) ?>/assets/styles/style.css" />
+  <link rel="stylesheet" href="<?= e(SITE_URL) ?>/assets/styles/blog.css" />
 
   <!-- Prism.js for code syntax highlighting -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" />
@@ -190,7 +206,7 @@ $ldJson = array_filter([
       <div class="container-narrow">
 
         <!-- Breadcrumb -->
-        <a href="<?= SITE_URL ?>/" class="breadcrumb-link">← Back to Blog</a>
+        <a href="<?= e(SITE_URL) ?>/" class="breadcrumb-link">&larr; Back to Blog</a>
 
         <!-- Header -->
         <div class="post-header">
@@ -216,7 +232,7 @@ $ldJson = array_filter([
         <!-- Featured Image -->
         <?php if ($post['featured_image']): ?>
           <div class="post-featured-img">
-            <img src="<?= UPLOAD_URL ?>/<?= e($post['featured_image']) ?>" alt="<?= e($post['title']) ?>" />
+            <img src="<?= e(UPLOAD_URL) ?>/<?= e($post['featured_image']) ?>" alt="<?= e($post['title']) ?>" />
           </div>
         <?php endif; ?>
 
@@ -229,7 +245,7 @@ $ldJson = array_filter([
         <?php if ($tags): ?>
           <div class="post-tags">
             <?php foreach ($tags as $tag): ?>
-              <a href="<?= SITE_URL ?>/?tag=<?= e($tag['slug']) ?>" class="tag-pill"><?= e($tag['name']) ?></a>
+              <a href="<?= e(SITE_URL) ?>/?tag=<?= e($tag['slug']) ?>" class="tag-pill"><?= e($tag['name']) ?></a>
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
@@ -253,7 +269,7 @@ $ldJson = array_filter([
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
             <span class="share-text">WhatsApp</span>
           </a>
-          <button class="share-btn cp" onclick="copyLink(this)" data-url="<?= $pageUrl ?>">
+          <button class="share-btn cp" onclick="copyLink(this)" data-url="<?= e($pageUrl) ?>">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
             <span class="share-text">Copy Link</span>
           </button>
@@ -261,9 +277,9 @@ $ldJson = array_filter([
 
         <!-- Post Footer -->
         <div class="post-foot">
-          <a href="<?= SITE_URL ?>/" class="back-link">← Back to Blog</a>
+          <a href="<?= e(SITE_URL) ?>/" class="back-link">&larr; Back to Blog</a>
           <?php if ($post['cat_name']): ?>
-            <span class="badge-cat">Filed under <a href="<?= SITE_URL ?>/?cat=<?= e($post['cat_slug']) ?>"><?= e($post['cat_name']) ?></a></span>
+            <span class="badge-cat">Filed under <a href="<?= e(SITE_URL) ?>/?cat=<?= e($post['cat_slug']) ?>"><?= e($post['cat_name']) ?></a></span>
           <?php endif; ?>
         </div>
 
@@ -277,11 +293,11 @@ $ldJson = array_filter([
           <div class="eyebrow">Related Articles</div>
           <div class="related-grid">
             <?php foreach ($related as $r): ?>
-              <a href="<?= SITE_URL ?>/post/<?= e($r['slug']) ?>" class="related-card">
+              <a href="<?= e(SITE_URL) ?>/post/<?= e($r['slug']) ?>" class="related-card">
                 <?php if ($r['featured_image']): ?>
-                  <img src="<?= UPLOAD_URL ?>/<?= e($r['featured_image']) ?>" alt="<?= e($r['title']) ?>" />
+                  <img src="<?= e(UPLOAD_URL) ?>/<?= e($r['featured_image']) ?>" alt="<?= e($r['title']) ?>" />
                 <?php else: ?>
-                  <div class="related-placeholder"><?= strtoupper(substr($r['title'], 0, 4)) ?></div>
+                  <div class="related-placeholder"><?= e(strtoupper(substr($r['title'], 0, 4))) ?></div>
                 <?php endif; ?>
                 <div class="related-body">
                   <div class="post-meta">
@@ -303,7 +319,7 @@ $ldJson = array_filter([
 
   <?php include __DIR__ . '/partials/footer.php'; ?>
 
-  <script src="<?= SITE_URL ?>/assets/js/main.js"></script>
+  <script src="<?= e(SITE_URL) ?>/assets/js/main.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
@@ -344,3 +360,4 @@ $ldJson = array_filter([
 
 </body>
 </html>
+

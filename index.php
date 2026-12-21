@@ -1,97 +1,111 @@
-<?php
-require_once __DIR__ . '/config.php';
+﻿<?php
+require_once __DIR__ . '/config.load.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/helpers.php';
 
-$pdo = db();
+$pdo = db_safe();
 
-// Get URL params
-$search = trim($_GET['q'] ?? '');
+$search    = trim($_GET['q'] ?? '');
 $catFilter = trim($_GET['cat'] ?? '');
 $tagFilter = trim($_GET['tag'] ?? '');
-$page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 9;
+$page      = max(1, (int)($_GET['page'] ?? 1));
+$perPage   = 9;
 
-// Build query
-$where = ["p.status = 'published'"];
-$params = [];
+$posts      = [];
+$featured   = null;
+$cats       = [];
+$allTags    = [];
+$total      = 0;
+$pagination = paginate(0, $perPage, $page);
+$dbError    = !$pdo;
 
-if ($search) {
-    $where[] = "(p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?)";
-    $like = "%{$search}%";
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
+if ($pdo) {
+    try {
+        $where  = ["p.status = 'published'"];
+        $params = [];
+
+        if ($search) {
+            $where[]  = "(p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?)";
+            $like     = "%{$search}%";
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+        if ($catFilter) {
+            $where[]  = "c.slug = ?";
+            $params[] = $catFilter;
+        }
+        if ($tagFilter) {
+            $where[]  = "EXISTS (SELECT 1 FROM post_tags pt2 INNER JOIN tags t2 ON t2.id = pt2.tag_id WHERE pt2.post_id = p.id AND t2.slug = ?)";
+            $params[] = $tagFilter;
+        }
+
+        $whereSQL = implode(' AND ', $where);
+
+        $countSt = $pdo->prepare("SELECT COUNT(*) FROM posts p LEFT JOIN categories c ON c.id = p.category_id WHERE {$whereSQL}");
+        $countSt->execute($params);
+        $total      = (int)$countSt->fetchColumn();
+        $pagination = paginate($total, $perPage, $page);
+        $limit      = (int)$perPage;
+        $offset     = (int)$pagination['offset'];
+
+        $sql     = "
+            SELECT p.id, p.title, p.slug, p.excerpt, p.featured_image, p.body, p.created_at,
+                   c.name AS cat_name, c.slug AS cat_slug,
+                   a.name AS author_name
+            FROM posts p
+            LEFT JOIN categories c ON c.id = p.category_id
+            LEFT JOIN admins a ON a.id = p.admin_id
+            WHERE {$whereSQL}
+            ORDER BY p.created_at DESC
+            LIMIT {$limit} OFFSET {$offset}
+        ";
+        $postsSt  = $pdo->prepare($sql);
+        $postsSt->execute($params);
+        $posts = $postsSt->fetchAll();
+
+        $featSt = $pdo->prepare("
+            SELECT p.id, p.title, p.slug, p.excerpt, p.featured_image, p.body, p.created_at,
+                   c.name AS cat_name, c.slug AS cat_slug
+            FROM posts p
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE p.status = 'published'
+            ORDER BY p.created_at DESC
+            LIMIT 1
+        ");
+        $featSt->execute();
+        $featured = $featSt->fetch() ?: null;
+
+        $cats = $pdo->query("
+            SELECT c.*, COUNT(p.id) AS post_count
+            FROM categories c
+            LEFT JOIN posts p ON p.category_id = c.id AND p.status = 'published'
+            GROUP BY c.id
+            ORDER BY c.name
+        ")->fetchAll();
+
+        $allTags = $pdo->query("
+            SELECT t.*, COUNT(pt.post_id) AS post_count
+            FROM tags t
+            INNER JOIN post_tags pt ON pt.tag_id = t.id
+            INNER JOIN posts p ON p.id = pt.post_id AND p.status = 'published'
+            GROUP BY t.id
+            HAVING post_count > 0
+            ORDER BY t.name
+        ")->fetchAll();
+    } catch (Throwable $e) {
+        error_log('[blog] index query failed: ' . $e->getMessage());
+        $dbError    = true;
+        $posts      = [];
+        $featured   = null;
+        $cats       = [];
+        $allTags    = [];
+        $total      = 0;
+        $pagination = paginate(0, $perPage, $page);
+    }
 }
-if ($catFilter) {
-    $where[] = "c.slug = ?";
-    $params[] = $catFilter;
-}
-if ($tagFilter) {
-    $where[] = "EXISTS (SELECT 1 FROM post_tags pt2 INNER JOIN tags t2 ON t2.id = pt2.tag_id WHERE pt2.post_id = p.id AND t2.slug = ?)";
-    $params[] = $tagFilter;
-}
-
-$whereSQL = implode(' AND ', $where);
-
-// Count total
-$countSql = "SELECT COUNT(*) FROM posts p LEFT JOIN categories c ON c.id = p.category_id WHERE {$whereSQL}";
-$countSt = $pdo->prepare($countSql);
-$countSt->execute($params);
-$total = $countSt->fetchColumn();
-$pagination = paginate($total, $perPage, $page);
-
-// Fetch posts
-$sql = "
-    SELECT p.id, p.title, p.slug, p.excerpt, p.featured_image, p.created_at,
-           c.name AS cat_name, c.slug AS cat_slug,
-           a.name AS author_name
-    FROM posts p
-    LEFT JOIN categories c ON c.id = p.category_id
-    LEFT JOIN admins a ON a.id = p.admin_id
-    WHERE {$whereSQL}
-    ORDER BY p.created_at DESC
-    LIMIT ? OFFSET ?
-";
-$params[] = $perPage;
-$params[] = ($page - 1) * $perPage;
-$postsSt = $pdo->prepare($sql);
-$postsSt->execute($params);
-$posts = $postsSt->fetchAll();
-
-// Get featured post (first published with image)
-$featSt = $pdo->prepare("
-    SELECT p.id, p.title, p.slug, p.excerpt, p.featured_image, p.body, p.created_at,
-           c.name AS cat_name, c.slug AS cat_slug
-    FROM posts p
-    LEFT JOIN categories c ON c.id = p.category_id
-    WHERE p.status = 'published'
-    ORDER BY p.created_at DESC
-    LIMIT 1
-");
-$featSt->execute();
-$featured = $featSt->fetch();
-
-// Get all categories for sidebar/filter
-$cats = $pdo->query("
-    SELECT c.*, COUNT(p.id) AS post_count
-    FROM categories c
-    LEFT JOIN posts p ON p.category_id = c.id AND p.status = 'published'
-    GROUP BY c.id
-    ORDER BY c.name
-")->fetchAll();
-
-// Get all tags for filter
-$allTags = $pdo->query("
-    SELECT t.*, COUNT(pt.post_id) AS post_count
-    FROM tags t
-    INNER JOIN post_tags pt ON pt.tag_id = t.id
-    INNER JOIN posts p ON p.id = pt.post_id AND p.status = 'published'
-    GROUP BY t.id
-    HAVING post_count > 0
-    ORDER BY t.name
-")->fetchAll();
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -106,7 +120,7 @@ $allTags = $pdo->query("
     gtag('js', new Date());
     gtag('config', 'G-FD24VJ5LY0');
   </script>
-  <title>Insights — Ahmed Olusesi</title>
+  <title>Insights - Ahmed Olusesi</title>
   <meta name="description" content="Engineering insights on React, Laravel, Node.js, mobile development, Docker, and the practical craft of full-stack development by Ahmed Olusesi." />
   <link rel="stylesheet" href="./assets/styles/style.css" />
   <style>
@@ -202,6 +216,7 @@ $allTags = $pdo->query("
     .empty-state { text-align: center; padding: 4rem 2rem; }
     .empty-state h3 { font-size: 1.1rem; color: var(--slate-light); margin-bottom: 0.5rem; }
     .empty-state p { font-size: 0.88rem; color: var(--slate); }
+    .db-notice { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); color: #FCA5A5; padding: 1rem 1.25rem; border-radius: 10px; margin-bottom: 1.5rem; font-size: 0.88rem; }
     @media (max-width: 960px) {
       .blog-banner-grid { grid-template-columns: 1fr; }
       .feat-post { grid-template-columns: 1fr; }
@@ -235,19 +250,19 @@ $allTags = $pdo->query("
             </p>
           </div>
           <div class="reveal reveal-d2">
-            <form class="search-box" method="GET" action="">
+            <form class="search-box" method="GET" action="<?= e(SITE_URL) ?>/">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
               </svg>
               <input type="text" class="search-input" placeholder="Search articles..." name="q" value="<?= e($search) ?>" />
             </form>
             <div class="cat-row">
-              <a href="<?= SITE_URL ?>/" class="cat-btn <?= !$catFilter && !$tagFilter ? 'active' : '' ?>">All</a>
+              <a href="<?= e(SITE_URL) ?>/" class="cat-btn <?= !$catFilter && !$tagFilter ? 'active' : '' ?>">All</a>
               <?php foreach ($cats as $c): ?>
-                <a href="<?= SITE_URL ?>/?cat=<?= e($c['slug']) ?>" class="cat-btn <?= $catFilter === $c['slug'] ? 'active' : '' ?>"><?= e($c['name']) ?></a>
+                <a href="<?= e(SITE_URL) ?>/?cat=<?= e($c['slug']) ?>" class="cat-btn <?= $catFilter === $c['slug'] ? 'active' : '' ?>"><?= e($c['name']) ?></a>
               <?php endforeach; ?>
               <?php foreach ($allTags as $t): ?>
-                <a href="<?= SITE_URL ?>/?tag=<?= e($t['slug']) ?>" class="cat-btn <?= $tagFilter === $t['slug'] ? 'active' : '' ?>"><?= e($t['name']) ?></a>
+                <a href="<?= e(SITE_URL) ?>/?tag=<?= e($t['slug']) ?>" class="cat-btn <?= $tagFilter === $t['slug'] ? 'active' : '' ?>"><?= e($t['name']) ?></a>
               <?php endforeach; ?>
             </div>
           </div>
@@ -259,14 +274,20 @@ $allTags = $pdo->query("
     <section class="section">
       <div class="container">
 
+        <?php if ($dbError): ?>
+          <div class="db-notice reveal">
+            The blog is up, but the database connection could not be established. Check your database settings in <code>config.php</code> (or create a local <code>config.local.php</code>) and make sure MySQL is running.
+          </div>
+        <?php endif; ?>
+
         <?php if ($featured && !$search && !$catFilter && !$tagFilter): ?>
           <div class="eyebrow reveal" style="margin-bottom:1.25rem;">Featured</div>
-          <a href="<?= SITE_URL ?>/post/<?= e($featured['slug']) ?>" class="feat-post reveal reveal-d1">
+          <a href="<?= e(SITE_URL) ?>/post/<?= e($featured['slug']) ?>" class="feat-post reveal reveal-d1">
             <div class="feat-thumb">
               <?php if ($featured['featured_image']): ?>
-                <img src="<?= UPLOAD_URL ?>/<?= e($featured['featured_image']) ?>" alt="<?= e($featured['title']) ?>" />
+                <img src="<?= e(UPLOAD_URL) ?>/<?= e($featured['featured_image']) ?>" alt="<?= e($featured['title']) ?>" />
               <?php else: ?>
-                <div class="feat-thumb-placeholder feat-placeholder-text"><?= strtoupper(substr($featured['title'], 0, 6)) ?></div>
+                <div class="feat-thumb-placeholder feat-placeholder-text"><?= e(strtoupper(substr($featured['title'], 0, 6))) ?></div>
               <?php endif; ?>
             </div>
             <div class="feat-body">
@@ -278,7 +299,7 @@ $allTags = $pdo->query("
               </div>
               <h2 class="feat-title"><?= e($featured['title']) ?></h2>
               <p class="feat-excerpt"><?= e($featured['excerpt'] ?: truncate(strip_tags($featured['body'] ?? ''), 30)) ?></p>
-              <span class="read-link">Read Full Article →</span>
+              <span class="read-link">Read Full Article &rarr;</span>
               <div class="read-time-tag"><?= reading_time($featured['body'] ?? '') ?></div>
             </div>
           </a>
@@ -295,14 +316,13 @@ $allTags = $pdo->query("
           <div class="blog-grid" id="blogGrid">
             <?php foreach ($posts as $i => $p):
               $delay = $i % 3 === 1 ? ' reveal-d1' : ($i % 3 === 2 ? ' reveal-d2' : '');
-              $gradientIndex = ($i % 6) + 1;
             ?>
-              <a href="<?= SITE_URL ?>/post/<?= e($p['slug']) ?>" class="blog-card reveal<?= $delay ?>">
+              <a href="<?= e(SITE_URL) ?>/post/<?= e($p['slug']) ?>" class="blog-card reveal<?= $delay ?>">
                 <div class="blog-thumb">
                   <?php if ($p['featured_image']): ?>
-                    <img src="<?= UPLOAD_URL ?>/<?= e($p['featured_image']) ?>" alt="<?= e($p['title']) ?>" />
+                    <img src="<?= e(UPLOAD_URL) ?>/<?= e($p['featured_image']) ?>" alt="<?= e($p['title']) ?>" />
                   <?php else: ?>
-                    <div class="blog-thumb-placeholder"><?= strtoupper(substr($p['title'], 0, 4)) ?></div>
+                    <div class="blog-thumb-placeholder"><?= e(strtoupper(substr($p['title'], 0, 4))) ?></div>
                   <?php endif; ?>
                 </div>
                 <div class="blog-body">
@@ -313,11 +333,11 @@ $allTags = $pdo->query("
                     <span class="post-date"><?= fmt_date($p['created_at']) ?></span>
                   </div>
                   <h3 class="blog-title"><?= e($p['title']) ?></h3>
-                  <p class="blog-excerpt"><?= e(truncate($p['excerpt'] ?: strip_tags($p['body']), 20)) ?></p>
+                  <p class="blog-excerpt"><?= e(truncate($p['excerpt'] ?: strip_tags($p['body'] ?? ''), 20)) ?></p>
                 </div>
                 <div class="blog-footer-card">
                   <span class="read-time"><?= reading_time($p['body'] ?? '') ?></span>
-                  <span class="read-link" style="font-size:0.75rem;">Read →</span>
+                  <span class="read-link" style="font-size:0.75rem;">Read &rarr;</span>
                 </div>
               </a>
             <?php endforeach; ?>
@@ -326,13 +346,13 @@ $allTags = $pdo->query("
           <?php if ($pagination['pages'] > 1): ?>
             <div class="pagination">
               <?php if ($pagination['prev']): ?>
-                <a class="page-btn" href="?page=<?= $pagination['prev'] ?>&q=<?= e($search) ?>&cat=<?= e($catFilter) ?>&tag=<?= e($tagFilter) ?>">← Prev</a>
+                <a class="page-btn" href="?page=<?= $pagination['prev'] ?>&q=<?= e($search) ?>&cat=<?= e($catFilter) ?>&tag=<?= e($tagFilter) ?>">&larr; Prev</a>
               <?php endif; ?>
               <?php for ($i = 1; $i <= $pagination['pages']; $i++): ?>
                 <a class="page-btn <?= $i === $page ? 'active' : '' ?>" href="?page=<?= $i ?>&q=<?= e($search) ?>&cat=<?= e($catFilter) ?>&tag=<?= e($tagFilter) ?>"><?= $i ?></a>
               <?php endfor; ?>
               <?php if ($pagination['next']): ?>
-                <a class="page-btn" href="?page=<?= $pagination['next'] ?>&q=<?= e($search) ?>&cat=<?= e($catFilter) ?>&tag=<?= e($tagFilter) ?>">Next →</a>
+                <a class="page-btn" href="?page=<?= $pagination['next'] ?>&q=<?= e($search) ?>&cat=<?= e($catFilter) ?>&tag=<?= e($tagFilter) ?>">Next &rarr;</a>
               <?php endif; ?>
             </div>
           <?php endif; ?>
@@ -342,7 +362,7 @@ $allTags = $pdo->query("
             <h3><?= $search ? 'No articles found' : 'No articles yet' ?></h3>
             <p><?= $search ? 'Try a different search term or browse all articles.' : 'Check back soon for new content.' ?></p>
             <?php if ($search || $catFilter || $tagFilter): ?>
-              <a href="<?= SITE_URL ?>/" class="btn btn-ghost" style="margin-top:1rem;">View All Articles</a>
+              <a href="<?= e(SITE_URL) ?>/" class="btn btn-ghost" style="margin-top:1rem;">View All Articles</a>
             <?php endif; ?>
           </div>
         <?php endif; ?>
@@ -355,18 +375,29 @@ $allTags = $pdo->query("
       <div class="container">
         <?php
         $nlSuccess = false;
-        $nlError = false;
+        $nlError   = false;
+        $nlMsg     = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['nl_email'])) {
             $nlEmail = filter_var(trim($_POST['nl_email'] ?? ''), FILTER_VALIDATE_EMAIL);
-            if ($nlEmail) {
-                $existing = $pdo->prepare("SELECT id FROM subscribers WHERE email = ?");
-                $existing->execute([$nlEmail]);
-                if (!$existing->fetch()) {
-                    $pdo->prepare("INSERT INTO subscribers (email) VALUES (?)")->execute([$nlEmail]);
+            if ($nlEmail && $pdo) {
+                try {
+                    $existing = $pdo->prepare("SELECT id FROM subscribers WHERE email = ?");
+                    $existing->execute([$nlEmail]);
+                    if (!$existing->fetch()) {
+                        $pdo->prepare("INSERT INTO subscribers (email) VALUES (?)")->execute([$nlEmail]);
+                    }
+                    $nlSuccess = true;
+                } catch (Throwable $e) {
+                    error_log('[blog] newsletter subscribe failed: ' . $e->getMessage());
+                    $nlError = true;
+                    $nlMsg = 'Something went wrong. Please try again.';
                 }
-                $nlSuccess = true;
+            } elseif ($nlEmail && !$pdo) {
+                $nlError = true;
+                $nlMsg = 'Subscription is temporarily unavailable.';
             } else {
                 $nlError = true;
+                $nlMsg = 'Please enter a valid email address.';
             }
         }
         ?>
@@ -377,18 +408,18 @@ $allTags = $pdo->query("
             </div>
             <p class="nl-sub">
               Practical articles on full-stack development, mobile, and engineering craft.
-              No filler — just useful content when there's something worth sharing.
+              No filler - just useful content when there's something worth sharing.
             </p>
             <?php if ($nlSuccess): ?>
-              <p style="color:var(--teal);font-size:0.88rem;margin-top:0.75rem;font-weight:600;">✓ You're subscribed! Watch your inbox.</p>
+              <p style="color:var(--teal);font-size:0.88rem;margin-top:0.75rem;font-weight:600;">You're subscribed! Watch your inbox.</p>
             <?php elseif ($nlError): ?>
-              <p style="color:#FCA5A5;font-size:0.88rem;margin-top:0.75rem;">Please enter a valid email address.</p>
+              <p style="color:#FCA5A5;font-size:0.88rem;margin-top:0.75rem;"><?= e($nlMsg) ?></p>
             <?php endif; ?>
           </div>
           <div class="nl-form">
             <form method="POST" style="display:flex;gap:0.75rem;width:100%;position:relative;z-index:1;">
               <input type="email" name="nl_email" class="nl-input" placeholder="your@email.com" required value="<?= e($_POST['nl_email'] ?? '') ?>" />
-              <button type="submit" class="btn btn-primary">Subscribe →</button>
+              <button type="submit" class="btn btn-primary">Subscribe &rarr;</button>
             </form>
           </div>
         </div>
@@ -402,3 +433,6 @@ $allTags = $pdo->query("
 
 </body>
 </html>
+
+
+

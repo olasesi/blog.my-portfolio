@@ -1,5 +1,5 @@
-<?php
-require_once __DIR__ . '/../../config.php';
+﻿<?php
+require_once __DIR__ . '/../../config.load.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/helpers.php';
@@ -8,13 +8,13 @@ require_login();
 $pdo = db();
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 20;
-$offset = ($page - 1) * $perPage;
+$offset = (int)(($page - 1) * $perPage); $perPageInt = (int)$perPage;
 
 $total = $pdo->query("SELECT COUNT(*) FROM subscribers WHERE active = 1")->fetchColumn();
 $pages = max(1, ceil($total / $perPage));
 
-$subs = $pdo->prepare("SELECT * FROM subscribers WHERE active = 1 ORDER BY created_at DESC LIMIT ? OFFSET ?");
-$subs->execute([$perPage, $offset]);
+$subs = $pdo->prepare("SELECT * FROM subscribers WHERE active = 1 ORDER BY created_at DESC LIMIT $perPageInt OFFSET $offset");
+$subs->execute();
 $subs = $subs->fetchAll();
 
 $page_title = 'Subscribers';
@@ -32,7 +32,7 @@ layout_head($page_title);
 <div class="content">
   <?php if (empty($subs)): ?>
     <div class="empty">
-      <div class="empty-icon">📭</div>
+      <div class="empty-icon">ðŸ“­</div>
       <div class="empty-title">No subscribers yet</div>
       <p>Newsletter sign-ups will appear here.</p>
     </div>
@@ -78,3 +78,5 @@ layout_head($page_title);
 </div>
 
 <?php layout_foot(); ?>
+
+

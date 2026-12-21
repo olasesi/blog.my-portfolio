@@ -1,6 +1,6 @@
-<?php
-// Blog subdomain nav — links back to the main site for everything except Blog.
-require_once __DIR__ . '/../config.php';
+﻿<?php
+// Blog subdomain nav â€” links back to the main site for everything except Blog.
+require_once __DIR__ . '/../config.load.php';
 $current = basename( $_SERVER[ 'PHP_SELF' ] );
 ?>
 <nav class = 'nav'>
@@ -50,3 +50,4 @@ Hire Me
 
 </div>
 </nav>
+

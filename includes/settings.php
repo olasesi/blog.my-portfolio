@@ -1,5 +1,5 @@
-<?php
-// ── Global settings cache (per-request) ────────────────────
+﻿<?php
+// --- Global settings cache (per-request) ---
 function settings_cache(): array {
     static $cache = null;
     if (!empty($GLOBALS['settings_cache_cleared'])) {
@@ -10,29 +10,30 @@ function settings_cache(): array {
 
     $cache = [];
     try {
-        $pdo = db();
+        $pdo = function_exists('db_safe') ? db_safe() : db();
+        if (!$pdo) return $cache;
         $rows = $pdo->query("SELECT setting_key, setting_value FROM settings")->fetchAll();
         foreach ($rows as $row) {
             $cache[$row['setting_key']] = $row['setting_value'];
         }
     } catch (Throwable $e) {
-        // Table may not exist yet — return empty cache.
+        // Table may not exist yet - return empty cache.
     }
     return $cache;
 }
 
-// ── Get a single setting value with fallback ───────────────
+// --- Get a single setting value with fallback ---
 function get_setting(string $key, string $default = ''): string {
     $cache = settings_cache();
     return isset($cache[$key]) ? (string)$cache[$key] : $default;
 }
 
-// ── Get all settings as an associative array ───────────────
+// --- Get all settings as an associative array ---
 function all_settings(): array {
     return settings_cache();
 }
 
-// ── Get active social links (key => url) with brand icons map ───
+// --- Get active social links (key => url) with brand icons map ---
 function social_links(): array {
     $defs = [
         'linkedin'  => ['label' => 'LinkedIn',  'key' => 'social_linkedin'],
@@ -53,7 +54,7 @@ function social_links(): array {
     return $links;
 }
 
-// ── Save or update a single setting ─────────────────────────
+// --- Save or update a single setting ---
 function save_setting(string $key, string $value): void {
     $pdo = db();
     $pdo->prepare("
@@ -63,7 +64,7 @@ function save_setting(string $key, string $value): void {
     ")->execute([$key, $value]);
 }
 
-// ── Reset the per-request cache so next reads get fresh data ──
+// --- Reset the per-request cache so next reads get fresh data ---
 function refresh_settings(): void {
     settings_cache_clear();
 }
@@ -72,7 +73,7 @@ function settings_cache_clear(): void {
     $GLOBALS['settings_cache_cleared'] = true;
 }
 
-// ── Render an admin form field from a setting key ───────────
+// --- Render an admin form field from a setting key ---
 function render_field(string $key, string $type = 'text'): string {
     $val = htmlspecialchars(get_setting($key), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     if ($type === 'textarea') {
@@ -81,7 +82,7 @@ function render_field(string $key, string $type = 'text'): string {
     return "<input type=\"text\" name=\"{$key}\" class=\"fc\" value=\"{$val}\">";
 }
 
-// ── Brand SVG icon for a social platform id ────────────────
+// --- Brand SVG icon for a social platform id ---
 function social_icon_svg(string $id, int $size = 18): string {
     $icons = [
         'linkedin'  => '<path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/><circle cx="4" cy="4" r="2"/>',
